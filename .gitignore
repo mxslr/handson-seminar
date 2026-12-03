@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+.vscode/
+.idea/
+node_modules/
+.vercel/
+
+# model/ and data/ are kept in the repo on purpose so the API runs right
+# after cloning. Both can be rebuilt with: python train_model.py
