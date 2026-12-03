@@ -1,0 +1,76 @@
+/* Host screen, made to be shared on a projector or a call. */
+
+.host .wrap { max-width: 1280px; padding: 22px 32px 40px; }
+
+.bar-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bar-top h1 { font-size: 22px; font-weight: 800; margin-right: 6px; white-space: nowrap; }
+.bar-top .state { white-space: nowrap; }
+.bar-top .acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+.bar-top .icon-btn { flex: none; }
+.state { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--ink-2); }
+.state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.state.lobby::before { background: var(--blue); }
+.state.live::before { background: var(--ok); }
+.state.ended::before { background: var(--warn); }
+.bar-top .btn { min-height: 42px; padding: 0 16px; font-size: 15px; border-radius: 12px; }
+
+.stage { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 36px; align-items: start; }
+.stage.single { grid-template-columns: 1fr; }
+
+.joinbox .kicker { font-size: 18px; }
+.joinurl {
+  font-family: var(--display); font-weight: 850; font-variation-settings: "wdth" 112;
+  font-size: clamp(30px, 3.6vw, 56px); line-height: 1.05; margin: 10px 0 22px; overflow-wrap: anywhere;
+}
+.qr { background: #fff; border-radius: 22px; padding: 18px; width: min(340px, 100%); }
+.qr svg { width: 100%; height: auto; display: block; }
+
+.crowd .count { margin-top: 0; font-size: 120px; line-height: 1; }
+.crowd .names { justify-content: flex-start; }
+.crowd .chip { font-size: 17px; padding: 10px 16px; cursor: pointer; }
+.crowd .chip:hover { background: #7A1622; }
+
+.host .board li { padding: 14px 18px; grid-template-columns: 54px 1fr 160px; }
+.host .board .r { font-size: 26px; }
+.host .board .nm { font-size: 20px; }
+.host .board .sc { font-size: 26px; text-align: right; }
+
+.progress-list { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow: auto; padding-right: 6px; }
+.progress-list .pl { display: grid; grid-template-columns: 1fr 70px; gap: 12px; align-items: center; font-weight: 600; }
+.progress-list .pl .bar { margin-top: 6px; height: 6px; }
+.progress-list .pl.done .bar i { background: var(--ok); }
+.progress-list .pl span:last-child { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+
+.host .podium { min-height: 420px; max-width: 900px; margin: 30px auto 10px; gap: 18px; }
+.host .step .who { font-size: 28px; }
+.host .step .pts { font-size: 20px; }
+.host .step .block { font-size: 72px; }
+.host .step.p1 .block { height: 300px; } .host .step.p2 .block { height: 220px; } .host .step.p3 .block { height: 160px; }
+.host .podium.idle { min-height: 0; margin: 0; }
+.reveal-hint { text-align: center; margin: 8vh auto 10vh; display: grid; gap: 10px; }
+.reveal-hint b { font-family: var(--display); font-weight: 900; font-variation-settings: "wdth" 118; font-size: clamp(40px, 6vw, 88px); line-height: 1; }
+.reveal-hint .lt.trophy { width: 200px; height: 200px; margin: 0 auto; }
+.reveal-hint[hidden], #finalwrap[hidden] { display: none; }
+
+.gate { width: 100%; max-width: 420px; margin: 0 auto; }
+
+@media (max-width: 900px) {
+  .host .wrap { padding: 16px; }
+  .bar-top { gap: 10px; }
+  .bar-top h1 { font-size: 19px; margin-right: 2px; }
+  .bar-top .acts { gap: 8px; }
+  .bar-top .btn { min-height: 38px; padding: 0 12px; font-size: 14px; }
+  .stage { grid-template-columns: 1fr; gap: 28px; }
+  .crowd .count { font-size: 80px; }
+  .host .board li { grid-template-columns: 40px 1fr auto; }
+  .host .podium { min-height: 300px; }
+  .host .step.p1 .block { height: 190px; } .host .step.p2 .block { height: 140px; } .host .step.p3 .block { height: 104px; }
+  .host .step .who { font-size: 18px; }
+}
+
+@media (max-width: 560px) {
+  .bar-top #snd { order: 1; margin-left: auto; }
+  .bar-top .acts { order: 2; width: 100%; margin-left: 0; }
+  .bar-top .btn { padding: 0 10px; font-size: 13px; }
+}
