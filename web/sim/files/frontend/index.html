@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Predictor</title>
+<style>
+:root{
+  --bg:#F2F2F7;--card:#FFFFFF;--label:#000000;--label2:rgba(60,60,67,.6);--label3:rgba(60,60,67,.3);
+  --sep:rgba(60,60,67,.12);--fill:rgba(118,118,128,.12);--blue:#007AFF;--green:#34C759;--red:#FF3B30;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--label);font-family:var(--font);font-size:17px;line-height:1.4;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 20px 64px}
+header{margin-bottom:28px}
+.eyebrow{font-size:13px;color:var(--label2);font-weight:500}
+h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.meta span{background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--label2)}
+.meta b{color:var(--label);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:20px;padding:22px}
+.title{font-size:13px;color:var(--label2);font-weight:500;margin-bottom:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.chip{background:var(--fill);border-radius:999px;padding:8px 14px;font-size:14px;transition:background .2s,color .2s}
+.chip.on{background:var(--blue);color:#fff}
+.field{padding:14px 0;border-bottom:.5px solid var(--sep)}
+.field:last-child{border-bottom:0}
+.row{display:flex;justify-content:space-between;align-items:baseline}
+.row label{font-size:15px}
+.row output{font-size:15px;color:var(--label2);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin-top:6px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--blue) var(--p,50%),var(--fill) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;margin-top:-11px;box-shadow:0 .5px 4px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.15)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--fill)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--blue)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#fff;box-shadow:0 .5px 4px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.15)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--fill);border-radius:9px;padding:2px;margin-top:10px}
+.seg button{padding:7px 4px;border-radius:7px;font-size:13px;font-weight:500;transition:background .2s}
+.seg button.on{background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+.big{font-size:64px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;transition:opacity .2s}
+.big.wait{opacity:.35}
+.big small{font-size:20px;font-weight:500;color:var(--label2);letter-spacing:0;margin-left:6px}
+.pill{display:inline-block;margin-top:12px;padding:5px 12px;border-radius:999px;font-size:14px;font-weight:600}
+.pill.pass{background:rgba(52,199,89,.15);color:#248A3D}
+.pill.not_yet{background:rgba(255,59,48,.12);color:#D70015}
+.factors{margin-top:24px}
+.factor{display:grid;grid-template-columns:150px minmax(0,1fr) 56px;gap:12px;align-items:center;padding:9px 0;font-size:14px}
+.factor span:last-child{text-align:right;color:var(--label2);font-variant-numeric:tabular-nums}
+.track{position:relative;height:6px;background:var(--fill);border-radius:6px}
+.track::after{content:"";position:absolute;left:50%;top:-3px;width:1px;height:12px;background:var(--label3)}
+.bar{position:absolute;top:0;height:6px;border-radius:6px;transition:left .5s,width .5s}
+.foot{display:flex;gap:18px;margin-top:20px;font-size:13px;color:var(--label2)}
+.foot b{color:var(--label);font-weight:500}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:500;color:var(--label2)}
+.tab.on{background:var(--fill);color:var(--label)}
+.code{position:relative;background:#F7F7F9;border-radius:14px}
+pre{font-family:var(--mono);font-size:13px;line-height:1.6;padding:18px;overflow-x:auto;white-space:pre}
+.copy{position:absolute;top:10px;right:10px;font-size:13px;color:var(--blue);font-weight:500;padding:6px 10px}
+.ep{display:grid;grid-template-columns:64px 140px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:.5px solid var(--sep);font-size:15px;align-items:center}
+.ep:last-child{border-bottom:0}
+.ep code{font-family:var(--mono);font-size:14px}
+.m{font-size:12px;font-weight:600;color:var(--label2)}
+.m.post{color:var(--blue)}
+.ep span:last-child{color:var(--label2);font-size:14px}
+.banner{display:none;background:rgba(255,59,48,.1);color:#D70015;border-radius:14px;padding:12px 16px;font-size:14px;margin-bottom:20px}
+.banner.show{display:block}
+.banner code{font-family:var(--mono);font-size:13px}
+section+section{margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Demo</div>
+    <h1>Exam Predictor</h1>
+    <div class="meta">
+      <span>Model <b id="mAlgo">...</b></span>
+      <span>Accuracy <b id="mAcc">...</b></span>
+      <span>ROC AUC <b id="mAuc">...</b></span>
+      <span>Version <b id="mVer">...</b></span>
+    </div>
+  </header>
+
+  <div class="banner" id="banner">Can't reach the API. Run <code>uvicorn app.main:app --reload</code>, then reload this page.</div>
+
+  <section class="grid">
+    <div class="card">
+      <div class="title">Candidate</div>
+      <div class="chips" id="presets">
+        <button class="chip on" data-preset="ready">Ready</button>
+        <button class="chip" data-preset="starting">Just started</button>
+        <button class="chip" data-preset="pro">Pro exam</button>
+        <button class="chip" data-preset="first">First cert</button>
+      </div>
+
+      <div class="field">
+        <div class="row"><label for="study_hours_per_week">Study hours per week</label><output id="o_study_hours_per_week"></output></div>
+        <input type="range" id="study_hours_per_week" min="0" max="40" step="0.5">
+      </div>
+      <div class="field">
+        <div class="row"><label for="practice_exam_score">Practice exam score</label><output id="o_practice_exam_score"></output></div>
+        <input type="range" id="practice_exam_score" min="0" max="100" step="1">
+      </div>
+      <div class="field">
+        <div class="row"><label for="labs_completed">Labs completed</label><output id="o_labs_completed"></output></div>
+        <input type="range" id="labs_completed" min="0" max="40" step="1">
+      </div>
+      <div class="field">
+        <div class="row"><label for="experience_months">Experience</label><output id="o_experience_months"></output></div>
+        <input type="range" id="experience_months" min="0" max="60" step="1">
+      </div>
+      <div class="field">
+        <div class="row"><label>Exam level</label></div>
+        <div class="seg" id="level">
+          <button data-level="foundational">Foundational</button>
+          <button data-level="associate">Associate</button>
+          <button data-level="professional">Professional</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">Response</div>
+      <div class="big" id="prob">0<small>% chance to pass</small></div>
+      <div class="pill" id="pill">Waiting</div>
+      <div class="factors" id="factors"></div>
+      <div class="foot">
+        <span>Status <b id="fStatus">...</b></span>
+        <span>Time <b id="fTime">...</b></span>
+        <span>Endpoint <b>/predict</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="title">Call it from your code</div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-tab="body">Body</button>
+      <button class="tab" data-tab="curl">cURL</button>
+      <button class="tab" data-tab="ps">PowerShell</button>
+      <button class="tab" data-tab="python">Python</button>
+      <button class="tab" data-tab="js">JavaScript</button>
+      <button class="tab" data-tab="res">Response</button>
+    </div>
+    <div class="code"><button class="copy" id="copy">Copy</button><pre id="code"></pre></div>
+  </section>
+
+  <section class="card">
+    <div class="title">Endpoints</div>
+    <div class="ep"><span class="m">GET</span><code>/health</code><span>Server and model status</span></div>
+    <div class="ep"><span class="m">GET</span><code>/model-info</code><span>Algorithm, features, and scores</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/predict</code><span>Chance of passing for one candidate</span></div>
+    <div class="ep"><span class="m">GET</span><code><a href="/docs" style="color:var(--blue);text-decoration:none">/docs</a></code><span>Interactive documentation</span></div>
+  </section>
+
+</div>
+
+<script>
+const API = location.origin;
+
+const NUMERIC = ["study_hours_per_week", "practice_exam_score", "labs_completed", "experience_months"];
+const UNIT = { study_hours_per_week: " h", practice_exam_score: " / 100", labs_completed: "", experience_months: " months" };
+const LABEL = {
+  study_hours_per_week: "Study hours",
+  practice_exam_score: "Practice score",
+  labs_completed: "Labs",
+  experience_months: "Experience",
+  exam_level: "Exam level",
+};
+const PRESETS = {
+  ready:    { study_hours_per_week: 20, practice_exam_score: 86, labs_completed: 30, experience_months: 12, exam_level: "associate" },
+  starting: { study_hours_per_week: 4,  practice_exam_score: 45, labs_completed: 5,  experience_months: 0,  exam_level: "associate" },
+  pro:      { study_hours_per_week: 15, practice_exam_score: 75, labs_completed: 25, experience_months: 36, exam_level: "professional" },
+  first:    { study_hours_per_week: 8,  practice_exam_score: 68, labs_completed: 10, experience_months: 0,  exam_level: "foundational" },
+};
+
+let level = "associate";
+let lastResponse = null;
+let activeTab = "body";
+
+const $ = (id) => document.getElementById(id);
+
+function body() {
+  const data = {};
+  NUMERIC.forEach((f) => (data[f] = Number($(f).value)));
+  data.exam_level = level;
+  return data;
+}
+
+function paint(f) {
+  const el = $(f);
+  el.style.setProperty("--p", ((el.value - el.min) / (el.max - el.min)) * 100 + "%");
+  $("o_" + f).textContent = el.value + UNIT[f];
+}
+
+function setLevel(value) {
+  level = value;
+  document.querySelectorAll("#level button").forEach((b) => b.classList.toggle("on", b.dataset.level === value));
+}
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  NUMERIC.forEach((f) => { $(f).value = p[f]; paint(f); });
+  setLevel(p.exam_level);
+  document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.preset === name));
+}
+
+function clearPreset() {
+  document.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
+}
+
+function render(data) {
+  lastResponse = data;
+  const pct = Math.round(data.pass_probability * 100);
+  $("prob").innerHTML = pct + "<small>% chance to pass</small>";
+  $("pill").className = "pill " + data.prediction;
+  $("pill").textContent = data.prediction === "pass" ? "Likely to pass" : "Not yet";
+
+  const max = Math.max(1, ...data.factors.map((f) => Math.abs(f.impact)));
+  $("factors").innerHTML = data.factors.map((f) => {
+    const w = (Math.abs(f.impact) / max) * 50;
+    const left = f.impact >= 0 ? 50 : 50 - w;
+    const color = f.impact >= 0 ? "var(--green)" : "var(--red)";
+    const sign = f.impact > 0 ? "+" : "";
+    return `<div class="factor"><span>${LABEL[f.feature]}</span>
+      <div class="track"><div class="bar" style="left:${left}%;width:${w}%;background:${color}"></div></div>
+      <span>${sign}${f.impact.toFixed(2)}</span></div>`;
+  }).join("");
+
+  $("fStatus").textContent = "200 OK";
+  $("fTime").textContent = data.processing_ms + " ms";
+  if (activeTab === "res") renderCode();
+}
+
+async function send() {
+  $("prob").classList.add("wait");
+  try {
+    const res = await fetch(API + "/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body()),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      $("fStatus").textContent = res.status;
+      lastResponse = data;
+      return;
+    }
+    render(data);
+    $("banner").classList.remove("show");
+  } catch (err) {
+    $("fStatus").textContent = "Failed";
+    $("banner").classList.add("show");
+  } finally {
+    $("prob").classList.remove("wait");
+  }
+}
+
+function renderCode() {
+  const b = body();
+  const json = JSON.stringify(b, null, 2);
+  const one = JSON.stringify(b);
+  const snippets = {
+    body: json,
+    curl: `curl -X POST ${API}/predict \\\n  -H "Content-Type: application/json" \\\n  -d '${one}'`,
+    ps: `Invoke-RestMethod -Uri "${API}/predict" \`\n  -Method Post \`\n  -ContentType "application/json" \`\n  -Body '${one}'`,
+    python: `import requests\n\nres = requests.post(\n    "${API}/predict",\n    json=${json.replace(/\n/g, "\n    ")},\n    timeout=5,\n)\nprint(res.json()["pass_probability"])`,
+    js: `const res = await fetch("${API}/predict", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify(${one}),\n});\nconst data = await res.json();\nconsole.log(data.pass_probability);`,
+    res: lastResponse ? JSON.stringify(lastResponse, null, 2) : "Send a request first.",
+  };
+  $("code").textContent = snippets[activeTab];
+}
+
+NUMERIC.forEach((f) => {
+  $(f).addEventListener("input", () => { paint(f); clearPreset(); renderCode(); });
+  $(f).addEventListener("change", send);
+});
+
+document.querySelectorAll("#level button").forEach((b) =>
+  b.addEventListener("click", () => { setLevel(b.dataset.level); clearPreset(); renderCode(); send(); })
+);
+
+document.querySelectorAll(".chip").forEach((c) =>
+  c.addEventListener("click", () => { applyPreset(c.dataset.preset); renderCode(); send(); })
+);
+
+$("tabs").addEventListener("click", (e) => {
+  const t = e.target.closest(".tab");
+  if (!t) return;
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
+  activeTab = t.dataset.tab;
+  renderCode();
+});
+
+$("copy").addEventListener("click", () => {
+  navigator.clipboard.writeText($("code").textContent).then(() => {
+    $("copy").textContent = "Copied";
+    setTimeout(() => ($("copy").textContent = "Copy"), 1500);
+  });
+});
+
+fetch(API + "/model-info")
+  .then((r) => r.json())
+  .then((m) => {
+    $("mAlgo").textContent = m.algorithm;
+    $("mAcc").textContent = m.accuracy.toFixed(3);
+    $("mAuc").textContent = m.roc_auc.toFixed(3);
+    $("mVer").textContent = m.version;
+  })
+  .catch(() => $("banner").classList.add("show"));
+
+applyPreset("ready");
+renderCode();
+send();
+</script>
+</body>
+</html>

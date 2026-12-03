@@ -1,0 +1,86 @@
+{
+  "numeric": [
+    "study_hours_per_week",
+    "practice_exam_score",
+    "labs_completed",
+    "experience_months"
+  ],
+  "levels": [
+    "foundational",
+    "associate",
+    "professional"
+  ],
+  "features": [
+    "study_hours_per_week",
+    "practice_exam_score",
+    "labs_completed",
+    "experience_months",
+    "exam_level"
+  ],
+  "mean": [
+    19.882125000000002,
+    63.6328125,
+    19.83625,
+    30.308125
+  ],
+  "scale": [
+    11.63988586646686,
+    18.796871038549043,
+    11.91047589047138,
+    17.529904705513232
+  ],
+  "coef": [
+    0.40352807082587683,
+    1.406114084621707,
+    0.6584474508025465,
+    0.3204831217696134,
+    0.9125475425179295,
+    0.12070089829925326,
+    -1.0223499436826413
+  ],
+  "intercept": 0.012575896742969526,
+  "baseline": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.394062,
+    0.405,
+    0.200938
+  ],
+  "column_features": [
+    "study_hours_per_week",
+    "practice_exam_score",
+    "labs_completed",
+    "experience_months",
+    "exam_level",
+    "exam_level",
+    "exam_level"
+  ],
+  "version": "1.0.0",
+  "health": {
+    "status": "ok",
+    "model_loaded": true,
+    "model_version": "1.0.0"
+  },
+  "info": {
+    "algorithm": "LogisticRegression",
+    "version": "1.0.0",
+    "features": [
+      "study_hours_per_week",
+      "practice_exam_score",
+      "labs_completed",
+      "experience_months",
+      "exam_level"
+    ],
+    "exam_levels": [
+      "foundational",
+      "associate",
+      "professional"
+    ],
+    "accuracy": 0.7863,
+    "roc_auc": 0.8829,
+    "training_rows": 3200,
+    "trained_at": "2026-12-02"
+  }
+}
