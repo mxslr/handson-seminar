@@ -1,6 +1,8 @@
-/* The host screen: open the lobby, start, watch, end, reveal. */
+/* The host screen, made to be shared on a call: open the lobby, start, watch, end, reveal. */
 (function () {
   "use strict";
+
+  FX.hello();
 
   const app = document.getElementById("app");
   const esc = Widgets.esc;
@@ -12,15 +14,21 @@
   let seen = new Set();
   let revealed = false;
   let revealing = false;
+  let controlsKey = null;
+  let podiumKey = null;
+  let cup = null;
+  let primed = false;
 
   const joinUrl = () => location.origin + location.pathname.replace(/host\.html$/, "");
+  // What people type: no scheme and no www, since the bare domain forwards to www.
+  const shownUrl = () => joinUrl().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+  const active = () => players.filter((p) => !p.kicked);
 
   function gate(msg) {
     clearTimeout(timer);
     app.innerHTML = `
       <div class="wrap center"><div class="gate">
-        <p class="kicker">Hands-on quiz</p>
-        <h1 class="display" style="font-size:52px;margin:8px 0 6px">Host</h1>
+        <h1 class="display" style="font-size:52px;margin:0 0 6px">Host</h1>
         <form id="f"><label class="field"><span>Host PIN</span><input class="input" id="pin" autocomplete="off" spellcheck="false" autofocus></label>
         <p class="error" role="alert">${esc(msg || "")}</p>
         <button class="btn block">Unlock</button></form>
@@ -49,38 +57,78 @@
     } catch (e) { FX.toast(Quiz.message(e.code)); }
   }
 
-  function topBar() {
+  /* ---------- controls: one main button, the rest in a menu ---------- */
+
+  const PRIMARY = {
+    none: ["open", "Open new quiz", ""],
+    lobby: ["start", "Start quiz", "ok"],
+    live: ["end", "End quiz", "bad"],
+    ended: ["reveal", "Reveal winners", ""],
+  };
+
+  function controls() {
     const s = state.status;
-    const label = { none: "No quiz", lobby: "Lobby", live: "Live", ended: "Ended" }[s];
+    const [a, label, cls] = PRIMARY[s] || [];
+    const main = a && !(s === "ended" && (revealed || revealing));
+    const items = [];
+    if (s !== "none") items.push(["open", "Open new quiz"]);
+    if (s === "live" || s === "ended") items.push(["csv", "Export CSV"]);
+    items.push(["sound", FX.sound.muted ? "Turn sound on" : "Turn sound off"]);
     return `
-      <div class="bar-top">
-        <h1>Hands-on quiz</h1>
-        <span class="state ${s}">${label}</span>
-        <div class="acts">
-          <button class="btn ghost" data-act="open">Open new quiz</button>
-          ${s === "lobby" ? '<button class="btn ok" data-act="start">Start quiz</button>' : ""}
-          ${s === "live" ? '<button class="btn" data-act="end" style="background:var(--bad)">End quiz</button>' : ""}
-          ${s === "ended" ? '<button class="btn" data-act="reveal">Reveal winners</button><button class="btn ghost" data-act="csv">Export CSV</button>' : ""}
+      <div class="controls">
+        ${main ? `<button class="btn ${cls}" data-act="${a}">${label}</button>` : ""}
+        <div class="moremenu">
+          <button class="icon-btn" id="more" aria-label="More" aria-haspopup="true" aria-expanded="false">${FX.ICONS.more}</button>
+          <div class="menu" id="menu" hidden>${items.map(([k, t]) => `<button data-act="${k}">${t}</button>`).join("")}</div>
         </div>
-        <button class="icon-btn" id="snd" aria-label="Sound on or off">${FX.sound.muted ? FX.ICONS.mute : FX.ICONS.sound}</button>
       </div>`;
   }
 
-  function bindTop() {
-    app.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => {
-      const a = b.dataset.act;
-      const busy = state.status === "live" || (state.status === "lobby" && players.length);
-      if (a === "open") act("host_open", busy ? "This ends the current quiz and opens a new lobby. Continue?" : null);
-      if (a === "start") act("host_start");
-      if (a === "end") {
-        const left = players.filter((p) => !p.finished && !p.kicked).length;
-        act("host_end", left ? `${left} players are still answering. End the quiz now?` : null);
-      }
-      if (a === "reveal") reveal();
-      if (a === "csv") csv();
-    }));
-    const snd = app.querySelector("#snd");
-    snd.addEventListener("click", () => { FX.sound.toggle(); snd.innerHTML = FX.sound.muted ? FX.ICONS.mute : FX.ICONS.sound; });
+  const keyOfControls = () => [state.status, revealed || revealing, FX.sound.muted].join("|");
+
+  // Redrawn only when its buttons change, so the poll never closes an open menu.
+  function syncControls(force) {
+    const key = keyOfControls();
+    if (!force && key === controlsKey) return;
+    controlsKey = key;
+    const box = app.querySelector(".controls");
+    if (!box) return;
+    box.outerHTML = controls();
+    bindControls();
+  }
+
+  function bindControls() {
+    const box = app.querySelector(".controls");
+    box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => { closeMenu(); run(b.dataset.act); }));
+    box.querySelector("#more").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const menu = box.querySelector("#menu");
+      menu.hidden = !menu.hidden;
+      e.currentTarget.setAttribute("aria-expanded", String(!menu.hidden));
+    });
+  }
+
+  function closeMenu() {
+    const menu = app.querySelector("#menu");
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    app.querySelector("#more").setAttribute("aria-expanded", "false");
+  }
+  document.addEventListener("click", (e) => { if (!e.target.closest(".moremenu")) closeMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+
+  function run(a) {
+    const n = active().length;
+    const busy = state.status === "live" || (state.status === "lobby" && n);
+    if (a === "open") act("host_open", busy ? "This ends the current quiz and opens a new lobby. Continue?" : null);
+    if (a === "start") act("host_start");
+    if (a === "end") {
+      const left = active().filter((p) => !p.finished).length;
+      act("host_end", left ? `${left} players are still answering. End the quiz now?` : null);
+    }
+    if (a === "reveal") reveal();
+    if (a === "csv") csv();
+    if (a === "sound") { FX.sound.toggle(); syncControls(true); }
   }
 
   /* ---------- views ---------- */
@@ -91,81 +139,116 @@
     view = key;
     let body = "";
     if (state.status === "none") {
-      body = `<div class="stage single"><div><h2 class="display" style="font-size:56px">No quiz open</h2></div></div>`;
+      body = `<section class="screen none-screen"><h2 class="display">No quiz open</h2></section>`;
     } else if (state.status === "lobby") {
       const qr = window.qrcode ? (() => { const q = qrcode(0, "M"); q.addData(joinUrl()); q.make(); return q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); })() : "";
       body = `
-        <div class="stage">
-          <div class="joinbox">
+        <section class="screen lobby-screen">
+          <div class="join">
             <p class="kicker">Join at</p>
-            <div class="joinurl">${esc(joinUrl().replace(/^https?:\/\//, "").replace(/\/$/, "")).replace(/([./])/g, "<wbr>$1")}</div>
+            <div class="joinurl" id="joinurl"><span>${esc(shownUrl())}</span></div>
+          </div>
+          <div class="lobby-grid">
             ${qr ? `<div class="qr">${qr}</div>` : ""}
+            <div class="crowd">
+              <p class="crowd-count"><b id="count">0</b><span id="countlabel">players</span></p>
+              <div class="names" id="names"></div>
+            </div>
           </div>
-          <div class="crowd">
-            <div class="count" id="count">0</div>
-            <p class="muted" style="font-size:18px" id="countlabel">players</p>
-            <div class="names" id="names"></div>
-          </div>
-        </div>`;
+        </section>`;
     } else if (state.status === "live") {
       body = `
-        <div class="stage">
-          <div><h2 class="section-title" style="font-size:22px;margin-top:0">Leaderboard</h2><p class="board-note">Final 3 hidden until the reveal</p><ol class="board" id="board"></ol></div>
-          <div>
-            <h2 class="section-title" style="font-size:22px;margin-top:0">Progress</h2>
-            <div class="progress-list" id="prog"></div>
+        <section class="screen live-screen">
+          <div class="lb">
+            <h2 class="title">Leaderboard</h2>
+            <p class="board-note">Final 3 hidden until the reveal</p>
+            <ol class="board" id="board"></ol>
           </div>
-        </div>`;
+          <aside class="side">
+            <div class="ring">
+              <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="val" id="ringval" cx="60" cy="60" r="52" pathLength="100"/></svg>
+              <div class="ring-num"><b id="done">0</b><span id="of">of 0</span></div>
+            </div>
+            <p class="ring-label">finished</p>
+            <div class="progress-list" id="prog"></div>
+          </aside>
+        </section>`;
     } else {
       body = `
-        <div class="stage single">
-          <div>
-            <div class="reveal-hint" id="hint" ${revealed ? "hidden" : ""}><div class="lt trophy"></div><b>Who made the top 3?</b></div>
-            <div class="podium${revealed ? "" : " idle"}" id="podium"></div>
-            <div id="finalwrap" ${revealed ? "" : "hidden"}>
-              <h2 class="section-title" style="font-size:22px">Final leaderboard</h2>
+        <section class="screen end-screen">
+          <div class="reveal-hint" id="hint" ${revealed ? "hidden" : ""}><div class="lt winner"></div><b>Who made the top 3?</b></div>
+          <div class="results" id="results" ${revealed ? "" : "hidden"}>
+            <div class="podium" id="podium"></div>
+            <div class="final${revealed ? "" : " later"}" id="finalwrap">
+              <h2 class="title">Final leaderboard</h2>
               <ol class="board" id="board"></ol>
             </div>
           </div>
-        </div>`;
+        </section>`;
     }
-    app.innerHTML = `<div class="wrap">${topBar()}${body}</div>`;
-    bindTop();
-    FX.lottie(app.querySelector("#hint .lt"), "trophy", { loop: true });
+    app.innerHTML = `<div class="wrap">${controls()}${body}</div>`;
+    controlsKey = keyOfControls();
+    podiumKey = null;
+    primed = false;
+    bindControls();
+    fitUrl();
+    if (!revealed) FX.lottie(app.querySelector("#hint .lt"), "winner", { loop: true });
     seen = new Set();
     update();
   }
 
+  /* The join address always fits on one line, as large as the column allows. */
+  function fitUrl() {
+    const box = app.querySelector("#joinurl");
+    if (!box) return;
+    const span = box.firstElementChild;
+    span.style.fontSize = "100px";
+    const w = span.getBoundingClientRect().width || 1;
+    const size = Math.min(170, innerHeight * 0.16, (100 * box.clientWidth) / w);
+    span.style.fontSize = Math.max(28, Math.floor(size)) + "px";
+  }
+  addEventListener("resize", fitUrl);
+  if (document.fonts) document.fonts.ready.then(fitUrl);
+
   function update() {
-    const bar = app.querySelector(".bar-top");
-    if (bar) { bar.outerHTML = topBar(); bindTop(); }
-    const active = players.filter((p) => !p.kicked);
+    syncControls();
+    const list = active();
 
     if (state.status === "lobby") {
-      app.querySelector("#count").textContent = active.length;
-      app.querySelector("#countlabel").textContent = active.length === 1 ? "player" : "players";
+      const count = app.querySelector("#count");
+      if (count.textContent !== String(list.length)) {
+        count.textContent = list.length;
+        count.classList.remove("bump");
+        void count.offsetWidth;
+        count.classList.add("bump");
+      }
+      app.querySelector("#countlabel").textContent = list.length === 1 ? "player" : "players";
       const names = app.querySelector("#names");
-      active.slice().reverse().forEach((p) => {
+      // Players arrive oldest first; prepending keeps the newest name at the front.
+      const quiet = !primed;
+      primed = true;
+      list.forEach((p) => {
         if (seen.has(p.id)) return;
-        if (seen.size) FX.sound.join();
+        if (!quiet) FX.sound.join();
+        const c = document.createElement("button");
+        c.className = `chip pop c${seen.size % 4}`;
         seen.add(p.id);
-        const c = document.createElement("span");
-        c.className = "chip pop";
         c.textContent = p.name;
-        c.title = "Click to remove";
+        c.title = "Remove from the quiz";
         c.addEventListener("click", async () => {
           if (!confirm(`Remove ${p.name} from the quiz?`)) return;
           try { await Quiz.rpc("host_kick", { p_pin: pin, p_player: p.id }); c.remove(); } catch (e) { FX.toast(Quiz.message(e.code)); }
         });
         names.prepend(c);
       });
+      names.classList.toggle("full", names.scrollHeight > names.clientHeight + 2);
     }
 
     if (state.status === "live" || state.status === "ended") {
       const board = app.querySelector("#board");
       // While live, the shared screen shows scores without each player's final 3.
       const live = state.status === "live";
-      const rows = live ? active.slice().sort((a, b) => a.shown_rank - b.shown_rank).slice(0, 10) : active;
+      const rows = live ? list.slice().sort((a, b) => a.shown_rank - b.shown_rank).slice(0, 8) : list.slice(0, 10);
       FX.flip(board, () => {
         board.innerHTML = rows.map((p, i) => {
           const hide = live && p.hidden;
@@ -181,29 +264,45 @@
     }
 
     if (state.status === "live") {
-      app.querySelector("#prog").innerHTML = active.slice().sort((a, b) => a.name.localeCompare(b.name)).map((p) => `
-        <div class="pl ${p.finished ? "done" : ""}"><span>${esc(p.name)}<div class="bar"><i style="width:${(p.answered / p.total) * 100}%"></i></div></span><span>${p.answered}/${p.total}</span></div>`).join("");
+      const done = list.filter((p) => p.finished).length;
+      app.querySelector("#done").textContent = done;
+      app.querySelector("#of").textContent = `of ${list.length}`;
+      const val = app.querySelector("#ringval");
+      val.style.strokeDasharray = `${list.length ? (done / list.length) * 100 : 0} 100`;
+      val.classList.toggle("zero", !done);
+      app.querySelector("#prog").innerHTML = list.slice().sort((a, b) => a.name.localeCompare(b.name)).map((p) => `
+        <div class="pl ${p.finished ? "done" : ""}"><div class="who"><span class="nm">${esc(p.name)}</span><span class="bar"><i style="width:${(p.answered / p.total) * 100}%"></i></span></div><span class="n">${p.answered}/${p.total}</span></div>`).join("");
     }
 
     if (state.status === "ended" && revealed && !revealing) {
       podium(false);
-      const hint = app.querySelector("#hint");
-      if (hint) hint.hidden = true;
-      const wrap = app.querySelector("#finalwrap");
-      if (wrap) wrap.hidden = false;
+      app.querySelector("#hint").hidden = true;
+      app.querySelector("#results").hidden = false;
+      app.querySelector("#finalwrap").classList.remove("later");
     }
   }
 
   function podium(animate) {
     const el = app.querySelector("#podium");
     if (!el) return;
-    el.classList.remove("idle");
-    const active = players.filter((p) => !p.kicked);
-    const top = [active[1], active[0], active[2]];
+    const list = active();
+    const top = [list[1], list[0], list[2]];
+    // The poll runs every 2 seconds; rebuilding would restart the trophy.
+    const key = top.map((x) => (x ? x.id + ":" + x.score : "-")).join(",");
+    if (!animate && key === podiumKey) return;
+    podiumKey = key;
     el.innerHTML = top.map((x, i) => {
       const place = [2, 1, 3][i];
-      return x ? `<div class="step p${place}${animate ? "" : " show"}" data-p="${place}"><div class="who">${esc(x.name)}</div><div class="pts">${x.score.toLocaleString("en-US")} points</div><div class="block">${place}</div></div>` : "<div></div>";
+      return x ? `
+        <div class="step p${place}${animate ? "" : " show"}" data-p="${place}">
+          ${place === 1 ? '<div class="lt trophy"></div>' : ""}
+          <div class="who">${esc(x.name)}</div>
+          <div class="pts">${x.score.toLocaleString("en-US")} points</div>
+          <div class="block">${place}</div>
+        </div>` : "<div></div>";
     }).join("");
+    const holder = el.querySelector(".lt.trophy");
+    cup = holder ? FX.lottie(holder, "trophy", animate ? { autoplay: false } : { autoplay: false, end: true }) : null;
   }
 
   /* Players' phones play the same reveal, timed from revealed_at. */
@@ -214,18 +313,20 @@
     revealing = true;
     FX.sound.unlock();
     try { state = await Quiz.rpc("host_reveal", { p_pin: pin }); } catch (e) { revealing = false; return FX.toast(Quiz.message(e.code)); }
-    const hint = app.querySelector("#hint");
-    if (hint) hint.hidden = true;
+    syncControls();
+    app.querySelector("#hint").hidden = true;
+    app.querySelector("#results").hidden = false;
     const wrap = app.querySelector("#finalwrap");
-    if (wrap) wrap.hidden = true;
+    wrap.classList.add("later");
     podium(true);
     FX.sound.drumroll(2.4);
     [3, 2, 1].forEach((p) => setTimeout(() => {
       const s = app.querySelector(`.step[data-p="${p}"]`);
       if (s) s.classList.add("show");
       if (p === 1) {
-        FX.sound.fanfare(); FX.confetti(4200); revealing = false; revealed = true;
-        setTimeout(() => { if (wrap) { wrap.hidden = false; wrap.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 500, easing: "ease-out" }); } }, 1600);
+        if (cup) cup.then((a) => a && a.play());
+        FX.sound.fanfare(); FX.confetti(4200);
+        setTimeout(() => { wrap.classList.remove("later"); revealing = false; revealed = true; syncControls(); }, 1600);
       } else FX.sound.beep(false);
     }, REVEAL_AT[p]));
   }
@@ -274,7 +375,7 @@
     timer = setTimeout(loop, 2000);
   }
 
-  function start() { view = null; FX.preload(["trophy", "confetti"]); loop(); }
+  function start() { view = null; FX.preload(["trophy", "confetti", "winner"]); loop(); }
 
   if (pin) start(); else gate();
 })();
