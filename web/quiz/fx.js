@@ -110,7 +110,11 @@
     wait: "https://lottie.host/92b0ac77-7c38-4e55-8bd3-6bb6ed467c8c/fPW84vtU2B.lottie",
     trophy: "https://lottie.host/d11d83fe-4cbc-41c0-aa74-c336a248165b/4v5XRzXY1K.lottie",
     confetti: "https://lottie.host/093ae8b0-5d24-4c3c-9b39-0ef273e07cc5/YdsJ19eGVl.json",
+    hello: "https://lottie.host/d458aef6-4e72-45d0-b5d0-0b60c5950877/rZATVpvXxI.json",
+    winner: "https://lottie.host/fa38d5a4-ceb3-46b1-9b8b-981a05586a6e/xvnVxqok8Y.json",
   };
+  /* Only the host screen plays these, so phones don't download them. */
+  const HOST_ONLY = ["winner"];
   let lib = null;
   const files = {};
   const playing = new Set();
@@ -120,8 +124,8 @@
     return lib;
   }
 
-  /* The hourglass is outlined in near black, which vanishes on the dark stage. Turn those lines white. */
-  const LIGHTEN = { sand: true };
+  /* The hourglass and the hello are drawn in near black, which vanishes on the dark stage. Turn those lines white. */
+  const LIGHTEN = { sand: true, hello: true };
   function lighten(text) {
     try {
       const json = JSON.parse(text);
@@ -130,6 +134,11 @@
         if (!o || typeof o !== "object") return;
         const k = (o.ty === "fl" || o.ty === "st") && o.c && o.c.k;
         if (Array.isArray(k) && typeof k[0] === "number" && k[0] + k[1] + k[2] < 0.3) o.c.k = [1, 1, 1, k.length > 3 ? k[3] : 1];
+        // Gradients list their stops as position, r, g, b.
+        const g = (o.ty === "gf" || o.ty === "gs") && o.g && o.g.k && o.g.k.k;
+        if (Array.isArray(g) && typeof g[0] === "number") {
+          for (let i = 0; i < (o.g.p || 0) * 4; i += 4) if (g[i + 1] + g[i + 2] + g[i + 3] < 0.3) g[i + 1] = g[i + 2] = g[i + 3] = 1;
+        }
         Object.values(o).forEach(walk);
       })(json);
       return JSON.stringify(json);
@@ -152,7 +161,7 @@
 
   function preload(names) {
     loadLib();
-    (names || Object.keys(ANIMS)).forEach(loadAnim);
+    (names || Object.keys(ANIMS).filter((n) => !HOST_ONLY.includes(n))).forEach(loadAnim);
   }
 
   /* Plays an animation inside host. What host held before stays as the fallback until the animation is ready. */
@@ -170,6 +179,7 @@
       autoplay: !still,
       loop: !!opts.loop && !reduced,
       speed: opts.speed || 1,
+      ...(opts.segment ? { segment: opts.segment } : {}),
       layout: { fit: opts.fit || "contain", align: [0.5, 0.5] },
       renderConfig: { autoResize: true, devicePixelRatio: Math.min(2, window.devicePixelRatio || 1) },
     });
@@ -229,6 +239,31 @@
     })(performance.now());
   }
 
+  /* A handwritten hello each time the page opens. A tap or a key skips it, and a slow network never holds the page. */
+  let helloEl = null;
+  function hello() {
+    if (reduced || helloEl) return;
+    const el = document.createElement("div");
+    el.className = "hello";
+    el.innerHTML = '<div class="lt"></div>';
+    document.body.appendChild(el);
+    helloEl = el;
+    el.addEventListener("pointerdown", helloSkip);
+    addEventListener("keydown", helloSkip, { once: true });
+    const giveUp = setTimeout(helloSkip, 1800);
+    lottie(el.firstElementChild, "hello", { speed: 1.4, segment: [20, 330] }).then((anim) => {
+      if (!anim) return helloSkip();
+      anim.addEventListener("load", () => clearTimeout(giveUp));
+      anim.addEventListener("complete", () => setTimeout(helloSkip, 250));
+    });
+  }
+  function helloSkip() {
+    const el = helloEl;
+    if (!el || el.classList.contains("out")) return;
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 550);
+  }
+
   function toast(text, ms) {
     let el = document.querySelector(".toast");
     if (!el) { el = document.createElement("div"); el.className = "toast"; document.body.appendChild(el); }
@@ -247,9 +282,10 @@
     down: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l4 4 4-4"/></svg>',
     check: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l2.6 2.6L11 4.5"/></svg>',
     cross: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 4l6 6M10 4l-6 6"/></svg>',
+    more: '<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="15.5" cy="10" r="1.8"/></svg>',
   };
 
   const ordinal = (n) => n + (["st", "nd", "rd"][((n + 90) % 100 - 10) % 10 - 1] || "th");
 
-  window.FX = { sound, buzz, countUp, flip, confetti, lottie, preload, toast, ICONS, ordinal, reduced };
+  window.FX = { sound, buzz, countUp, flip, confetti, lottie, preload, hello, helloSkip, toast, ICONS, ordinal, reduced };
 })();
