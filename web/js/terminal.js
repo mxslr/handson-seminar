@@ -890,6 +890,39 @@
     root.querySelectorAll(".add").forEach((b) => b.classList.toggle("pulse", !!Term.pulseAdd));
   }
 
+  /* Phone keyboards turn -- into a dash and straight quotes into curly ones. Commands need the plain characters. */
+  const plain = (s) => s.replace(/—/g, "--").replace(/–/g, "-").replace(/[“”„]/g, '"').replace(/[‘’]/g, "'");
+
+  function onInput(e) {
+    // Some phone keyboards send Enter as a new line instead of a key press.
+    if (e && (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph")) {
+      hidden.value = hidden.value.replace(/\r?\n/g, "");
+      onKey({ key: "Enter", ctrlKey: false, preventDefault() {} });
+      return;
+    }
+    const v = hidden.value;
+    const fixed = plain(v).replace(/\r?\n/g, " ");
+    if (fixed !== v) {
+      const pos = plain(v.slice(0, hidden.selectionStart == null ? v.length : hidden.selectionStart)).replace(/\r?\n/g, " ").length;
+      hidden.value = fixed;
+      hidden.setSelectionRange(pos, pos);
+    }
+    renderInput();
+    keepVisible();
+  }
+
+  /* Keeps the prompt line above a phone keyboard. While the keyboard is open the page gets
+     extra room at the bottom, so it can always scroll far enough. */
+  function keepVisible() {
+    const vv = window.visualViewport;
+    if (!vv || document.activeElement !== hidden) return;
+    const kb = Math.round(window.innerHeight - vv.height);
+    document.body.style.paddingBottom = kb > 80 ? kb + "px" : "";
+    const r = inputRow.getBoundingClientRect();
+    const bottom = vv.offsetTop + vv.height - 12;
+    if (r.bottom > bottom) window.scrollBy(0, r.bottom - bottom);
+  }
+
   function renderInput() {
     const tab = tabs[active];
     if (!tab) return;
@@ -1025,11 +1058,13 @@
   Term.init = function (el, h) {
     root = el;
     hooks = h || {};
+    // The hidden field sits on the prompt line. Browsers scroll a focused field into view while
+    // typing and above a phone keyboard, so the line being typed is what stays on screen.
+    // A textarea also keeps the iPhone AutoFill bar away.
     root.innerHTML = `
       <div class="term-bar"></div>
       <div class="mac-tabs"></div>
-      <div class="term-body"><div class="term-input"><span class="p"></span><span class="t"></span></div></div>
-      <input class="term-hidden" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Terminal input">`;
+      <div class="term-body"><div class="term-input"><span class="p"></span><span class="t"></span><textarea class="term-hidden" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="enter" aria-label="Terminal input"></textarea></div></div>`;
     barEl = root.querySelector(".term-bar");
     macTabsEl = root.querySelector(".mac-tabs");
     bodyEl = root.querySelector(".term-body");
@@ -1037,11 +1072,13 @@
     hidden = root.querySelector(".term-hidden");
 
     hidden.addEventListener("keydown", onKey);
-    hidden.addEventListener("input", renderInput);
+    hidden.addEventListener("input", onInput);
+    if (window.visualViewport) visualViewport.addEventListener("resize", keepVisible);
+    hidden.addEventListener("focus", () => setTimeout(keepVisible, 350));
     hidden.addEventListener("select", renderInput);
     document.addEventListener("selectionchange", () => { if (document.activeElement === hidden) renderInput(); });
     hidden.addEventListener("focus", () => root.classList.add("focus"));
-    hidden.addEventListener("blur", () => root.classList.remove("focus"));
+    hidden.addEventListener("blur", () => { root.classList.remove("focus"); document.body.style.paddingBottom = ""; });
     hidden.addEventListener("paste", () => setTimeout(() => {
       hidden.value = hidden.value.replace(/\r?\n/g, " ");
       renderInput();

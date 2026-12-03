@@ -226,7 +226,11 @@ h1 { font-size: 34px; line-height: 1.12; font-weight: 700; letter-spacing: -.022
 .term-cursor { display: inline-block; width: 2px; height: 1.15em; vertical-align: text-bottom; background: #FFFFFF; animation: blink 1.06s steps(1) infinite; margin-right: -2px }
 .term:not(.focus) .term-cursor { animation: none; opacity: .4 }
 @keyframes blink { 50% { opacity: 0 } }
-.term-hidden { position: absolute; opacity: 0; pointer-events: none; left: 0; top: 0; width: 1px; height: 1px }
+.term-hidden {
+  position: absolute; left: 0; bottom: 0; width: 1px; height: 1.2em; margin: 0; padding: 0; border: 0;
+  opacity: 0; pointer-events: none; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: transparent;
+  font-size: 16px; line-height: 1
+}
 .ansi .b { font-weight: 700 }
 .ansi .c-green { color: #13A10E }
 .ansi .c-red { color: #E74856 }
@@ -283,6 +287,8 @@ h1 { font-size: 34px; line-height: 1.12; font-weight: 700; letter-spacing: -.022
 .omni { flex: 1; display: flex; align-items: center; gap: 8px; height: 34px; border-radius: 17px; background: #E9EEF6; padding: 0 14px; margin: 0 6px; font-family: "Segoe UI", var(--font); font-size: 14px }
 .omni:focus-within { background: #FFFFFF; box-shadow: 0 0 0 2px #0B57D0 }
 .omni input { all: unset; flex: 1; min-width: 0; color: #1F1F1F }
+/* Phones zoom into any field under 16px when it gets focus. */
+@media (pointer: coarse) { .omni input { font-size: 16px } }
 .omni .lock { color: #5F6368; flex: none; display: grid; place-items: center }
 .br-view { flex: 1; position: relative; background: #FFFFFF; overflow: hidden }
 .br-view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #FFFFFF }
