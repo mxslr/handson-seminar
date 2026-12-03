@@ -2,6 +2,8 @@
 (function () {
   "use strict";
 
+  FX.hello();
+
   const app = document.getElementById("app");
   const esc = Widgets.esc;
   const root = document.documentElement;
@@ -211,6 +213,7 @@
   /* ---------- countdown ---------- */
 
   function countdown(startsAt) {
+    FX.helloSkip();
     stop();
     const start = startsAt ? Date.parse(startsAt) : serverTime() + 3200;
     const target = Math.max(start, serverTime() + 3200);
@@ -244,6 +247,7 @@
   /* ---------- question ---------- */
 
   function showQuestion(res) {
+    FX.helloSkip();
     q = res;
     score = res.score;
     answering = false;
