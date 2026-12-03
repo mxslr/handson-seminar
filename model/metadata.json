@@ -1,0 +1,46 @@
+{
+  "features": [
+    "study_hours_per_week",
+    "practice_exam_score",
+    "labs_completed",
+    "experience_months",
+    "exam_level"
+  ],
+  "numeric": [
+    "study_hours_per_week",
+    "practice_exam_score",
+    "labs_completed",
+    "experience_months"
+  ],
+  "levels": [
+    "foundational",
+    "associate",
+    "professional"
+  ],
+  "column_features": [
+    "study_hours_per_week",
+    "practice_exam_score",
+    "labs_completed",
+    "experience_months",
+    "exam_level",
+    "exam_level",
+    "exam_level"
+  ],
+  "baseline": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.394062,
+    0.405,
+    0.200938
+  ],
+  "version": "1.0.0",
+  "metrics": {
+    "accuracy": 0.7863,
+    "roc_auc": 0.8829
+  },
+  "training_rows": 3200,
+  "trained_at": "2026-12-02",
+  "algorithm": "LogisticRegression"
+}
